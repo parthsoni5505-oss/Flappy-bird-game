@@ -13,6 +13,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare project files
+        run: |
+          if ! find . -maxdepth 3 -name "settings.gradle.kts" | grep -q .; then
+            if [ -f "FlappyBirdyKotlin.zip" ]; then
+              unzip -o FlappyBirdyKotlin.zip
+            elif ls *.zip 1>/dev/null 2>&1; then
+              unzip -o "$(ls *.zip | head -n 1)"
+            fi
+          fi
+          PROJECT_DIR=$(find . -maxdepth 3 -name "settings.gradle.kts" -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: settings.gradle.kts nahi mili! Repo mein files check karo:"
+            ls -la
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project in: $PROJECT_DIR"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -25,10 +43,11 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle assembleDebug --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: FlappyBirdy-Debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
